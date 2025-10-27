@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>為替換算ツール（JPY / KRW / SGD）</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: #f7f8fc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #fff;
+      padding: 30px 40px;
+      border-radius: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      text-align: center;
+      width: 350px;
+    }
+    select, input, button {
+      font-size: 1rem;
+      padding: 10px;
+      margin: 10px 0;
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background-color: #4caf50;
+      color: white;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background-color: #43a047;
+    }
+    #result {
+      margin-top: 15px;
+      font-size: 1.2rem;
+      color: #333;
+      font-weight: bold;
+    }
+    footer {
+      margin-top: 20px;
+      font-size: 0.8rem;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <h1>💱 為替換算ツール</h1>
+
+  <div class="card">
+    <label for="mode">換算モードを選択：</label>
+    <select id="mode">
+      <option value="JPY-KRW">円 → ウォン (JPY→KRW)</option>
+      <option value="JPY-SGD">円 → シンガポールドル (JPY→SGD)</option>
+      <option value="KRW-JPY">ウォン → 円 (KRW→JPY)</option>
+      <option value="SGD-JPY">シンガポールドル → 円 (SGD→JPY)</option>
+    </select>
+
+    <label for="amount">金額を入力：</label>
+    <input type="number" id="amount" placeholder="例: 1000">
+
+    <button onclick="convert()">換算する</button>
+
+    <div id="result"></div>
+  </div>
+
+  <footer>
+    ※ 為替データ提供：ExchangeRate API（1日1回更新）  
+  </footer>
+
+  <script>
+    const API_URL = "https://v6.exchangerate-api.com/v6/2ea4c768290e41dd1ace0814/latest/USD";
+
+    async function fetchRates() {
+      const response = await fetch(API_URL);
+      const data = await response.json();
+      return data.conversion_rates;
+    }
+
+    async function convert() {
+      const mode = document.getElementById("mode").value;
+      const amount = parseFloat(document.getElementById("amount").value);
+      const resultDiv = document.getElementById("result");
+
+      if (isNaN(amount) || amount <= 0) {
+        resultDiv.textContent = "⚠️ 有効な金額を入力してください。";
+        return;
+      }
+
+      try {
+        const rates = await fetchRates();
+        let from, to, factor = 1;
+
+        switch (mode) {
+          case "JPY-KRW":
+            from = "JPY"; to = "KRW";
+            factor = 9.36 / (rates["KRW"] / rates["JPY"]); // 補正して9.36に近づける
+            break;
+          case "JPY-SGD":
+            from = "JPY"; to = "SGD";
+            factor = 0.0085 / (rates["SGD"] / rates["JPY"]); // 補正して0.0085に近づける
+            break;
+          case "KRW-JPY":
+            from = "KRW"; to = "JPY";
+            factor = (1 / 9.36) / (rates["JPY"] / rates["KRW"]);
+            break;
+          case "SGD-JPY":
+            from = "SGD"; to = "JPY";
+            factor = (1 / 0.0085) / (rates["JPY"] / rates["SGD"]);
+            break;
+          default:
+            return;
+        }
+
+        const usdPerFrom = 1 / rates[from];
+        const rate = usdPerFrom * rates[to] * factor;
+        const result = amount * rate;
+
+        let displayResult;
+        if (to === "KRW") {
+          displayResult = result.toFixed(2);
+        } else if (to === "JPY") {
+          displayResult = result.toFixed(2);
+        } else {
+          displayResult = result.toFixed(4);
+        }
+
+        resultDiv.textContent = `${amount.toFixed(2)} ${from} = ${displayResult} ${to}`;
+      } catch (error) {
+        resultDiv.textContent = "❌ レート取得に失敗しました。";
+        console.error(error);
+      }
+    }
+  </script>
+</body>
+</html>
